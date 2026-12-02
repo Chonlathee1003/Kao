@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ระบบวิเคราะห์องศาข้อเข่าและประเมินความเสี่ยงพลัดตกหกล้ม - มหาวิทยาลัยมหิดล</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --mu-blue-dark: #001f4d;
+            --mu-blue: #003380;
+            --mu-blue-light: #1d4ed8;
+            --mu-gold: #b4975a;
+            --mu-gold-light: #e6d5b8;
+            --bg-tint: #f4f7fb;
+            --card: #ffffff;
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --success: #059669;
+        }
+        * { box-sizing: border-box; font-family: 'Sarabun', sans-serif; }
+        body {
+            background: linear-gradient(180deg, #eef3fa 0%, #ffffff 100%);
+            color: var(--text);
+            margin: 0;
+            padding: 0 0 50px 0;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* วงกลมตกแต่งพื้นหลัง */
+        .bg-shape-1 {
+            position: fixed; top: 380px; left: -60px; width: 180px; height: 180px;
+            border: 24px solid rgba(0, 51, 128, 0.05); border-radius: 50%; z-index: -1; pointer-events: none;
+        }
+        .bg-shape-2 {
+            position: fixed; bottom: 80px; right: -40px; width: 220px; height: 220px;
+            border: 28px solid rgba(180, 151, 90, 0.08); border-radius: 50%; z-index: -1; pointer-events: none;
+        }
+
+        /* ส่วนหัวธีมมหาวิทยาลัยมหิดล */
+        .hero-header {
+            background: linear-gradient(135deg, #00183d 0%, #003380 60%, #0047b3 100%);
+            color: #ffffff;
+            padding: 28px 20px 75px 20px;
+            position: relative;
+            border-bottom: 4px solid var(--mu-gold);
+        }
+        .hero-inner {
+            max-width: 880px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .hero-logo-box {
+            background: #ffffff;
+            padding: 5px;
+            border-radius: 50%;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+            border: 3px solid var(--mu-gold);
+            flex-shrink: 0;
+            width: 84px;
+            height: 84px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .hero-logo-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .hero-text { text-align: left; }
+        .hero-badge {
+            display: inline-block;
+            background: rgba(180, 151, 90, 0.22);
+            color: #f8e7c2;
+            padding: 4px 14px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            margin-bottom: 8px;
+            border: 1px solid rgba(180, 151, 90, 0.5);
+        }
+        .hero-header h1 {
+            margin: 0;
+            font-size: 23px;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.35;
+        }
+        .hero-header p {
+            margin: 6px 0 0 0;
+            font-size: 14px;
+            color: #dbeafe;
+        }
+        .wave-bottom {
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            width: 100%;
+            overflow: hidden;
+            line-height: 0;
+        }
+        .wave-bottom svg {
+            position: relative;
+            display: block;
+            width: calc(100% + 1.3px);
+            height: 44px;
+        }
+
+        /* กล่องคอนเทนต์หลัก */
+        .container {
+            width: 94%;
+            max-width: 880px;
+            margin: -35px auto 0 auto;
+            background: var(--card);
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0, 51, 128, 0.1);
+            padding: 32px;
+            position: relative;
+            z-index: 2;
+            border: 1px solid rgba(0, 51, 128, 0.12);
+        }
+
+        /* แถบขั้นตอน */
+        .step-indicator {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 26px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e2e8f0;
+            gap: 8px;
+        }
+        .step {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-weight: 600;
+            color: #94a3b8;
+            font-size: 14px;
+            padding: 10px 8px;
+            border-radius: 12px;
+            transition: 0.3s;
+            text-align: center;
+        }
+        .step-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+        .step.active {
+            background: #eff6ff;
+            color: var(--mu-blue);
+            border: 1px solid rgba(180, 151, 90, 0.4);
+        }
+        .step.active .step-num {
+            background: linear-gradient(135deg, var(--mu-blue), var(--mu-blue-light));
+            color: #ffffff;
+            border: 2px solid var(--mu-gold);
+        }
+
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.35s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { color: var(--mu-blue-dark); font-size: 20px; margin-top: 0; margin-bottom: 18px; }
+
+        /* ฟอร์มกรอกข้อมูล */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--mu-blue-dark); font-size: 15px; }
+        input[type="text"], input[type="number"], select {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1.5px solid #cbd5e1;
+            background: #f8fafc;
+            border-radius: 10px;
+            font-size: 15px;
+            color: var(--text);
+            transition: 0.2s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--mu-blue);
+            box-shadow: 0 0 0 3px rgba(0, 51, 128, 0.12);
+            background: #ffffff;
+        }
+
+        .checkbox-card {
+            background: #f8fafc;
+            padding: 16px 18px;
+            border-radius: 14px;
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid var(--mu-gold);
+            margin-bottom: 20px;
+        }
+        .checkbox-group label {
+            font-weight: 400;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            color: #1e293b;
+            line-height: 1.45;
+        }
+        .checkbox-group label:last-child { margin-bottom: 0; }
+        .checkbox-group input[type="checkbox"] {
+            accent-color: var(--mu-blue);
+            width: 18px;
+            height: 18px;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        /* ปุ่มกด */
+        .btn {
+            background: linear-gradient(135deg, var(--mu-blue-dark) 0%, var(--mu-blue) 100%);
+            color: white;
+            border: 1.5px solid var(--mu-gold);
+            padding: 12px 24px;
+            border-radius: 999px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0, 51, 128, 0.2);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn:hover { transform: translateY(-1px); background: linear-gradient(135deg, var(--mu-blue) 0%, var(--mu-blue-light) 100%); }
+        .btn-secondary { background: #ffffff; color: var(--mu-blue); border: 1.5px solid var(--mu-blue); box-shadow: none; }
+        .btn-secondary:hover { background: #eff6ff; }
+        .btn-success { background: linear-gradient(135deg, #047857, #059669); border-color: #a7f3d0; }
+        .btn-danger { background: linear-gradient(135deg, #b91c1c, #dc2626); border-color: #fecaca; }
+        .btn-group {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        /* ส่วนแสดงผลวิดีโอและ AI */
+        .instruction-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-left: 4px solid var(--mu-blue);
+            padding: 12px 16px;
+            border-radius: 10px;
+            font-size: 14px;
+            color: #1e3a8a;
+            margin-bottom: 16px;
+            line-height: 1.6;
+        }
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 680px;
+            margin: 0 auto;
+            background: #050f24;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 2px solid var(--mu-gold);
+            box-shadow: 0 10px 25px rgba(0, 31, 77, 0.18);
+            min-height: 260px;
+        }
+        video { width: 100%; display: block; }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 24, 61, 0.85);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.6;
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(180, 151, 90, 0.5);
+            z-index: 5;
+        }
+        .hud span { font-weight: 700; color: #fcd34d; font-size: 14px; }
+        .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
+
+        /* ==================== ใบรายงานผลทางการแพทย์ (หน้า 3) ==================== */
+        .medical-report {
+            border: 1px solid #cbd5e1;
+            border-top: 5px solid var(--mu-blue);
+            padding: 28px;
+            border-radius: 10px;
+            background: #ffffff;
+            position: relative;
+            overflow: hidden;
+        }
+        .report-watermark {
+            position: absolute;
+            top: 52%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 340px;
+            height: 340px;
+            opacity: 0.08;
+            pointer-events: none;
+            z-index: 0;
+            object-fit: contain;
+        }
+        .report-content { position: relative; z-index: 1; }
+
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--mu-blue);
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+            gap: 14px;
+        }
+        .report-header-left { display: flex; align-items: center; gap: 14px; }
+        .report-logo { width: 66px; height: 66px; object-fit: contain; flex-shrink: 0; }
+        .report-title-main { font-size: 18px; font-weight: 700; color: var(--mu-blue-dark); margin: 0; line-height: 1.3; }
+        .report-title-sub { font-size: 12px; color: var(--mu-gold); font-weight: 700; margin: 3px 0 0 0; }
+        .report-meta { text-align: right; font-size: 12.5px; color: #334155; line-height: 1.6; flex-shrink: 0; }
+
+        .table-responsive { width: 100%; overflow-x: auto; margin-bottom: 18px; }
+        .patient-table, .clinical-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.88);
+        }
+        .patient-table td { padding: 8px 12px; border: 1px solid #cbd5e1; }
+        .patient-table td.label-col {
+            background-color: rgba(239, 246, 255, 0.9);
+            font-weight: 600;
+            width: 18%;
+            color: var(--mu-blue-dark);
+            white-space: nowrap;
+        }
+        .clinical-table th, .clinical-table td { padding: 10px 12px; border: 1px solid #cbd5e1; text-align: left; }
+        .clinical-table th { background-color: var(--mu-blue); font-weight: 700; color: #ffffff; border-color: var(--mu-blue); }
+        .clinical-table td.center, .clinical-table th.center { text-align: center; }
+
+        .diagnosis-box {
+            padding: 14px 18px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            border: 1px solid;
+            border-left-width: 6px;
+        }
+        .risk-high { background: rgba(254, 242, 242, 0.95); border-color: #dc2626; }
+        .risk-medium { background: rgba(255, 251, 235, 0.95); border-color: #d97706; }
+        .risk-low { background: rgba(236, 253, 245, 0.95); border-color: #059669; }
+
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .badge-ok { background: #d1fae5; color: #065f46; }
+        .badge-warn { background: #fef3c7; color: #92400e; }
+        .badge-bad { background: #fee2e2; color: #991b1b; }
+
+        .section-heading {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--mu-blue-dark);
+            background: rgba(239, 246, 255, 0.95);
+            padding: 7px 12px;
+            border-left: 4px solid var(--mu-gold);
+            margin: 16px 0 10px 0;
+        }
+
+        .signature-section {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            margin-top: 34px;
+            padding-top: 12px;
+            font-size: 14px;
+            color: #0f172a;
+        }
+        .sig-box { text-align: center; flex: 1; max-width: 250px; }
+        .sig-line { border-bottom: 1px dotted #475569; height: 32px; margin-bottom: 6px; }
+        .disclaimer-footer {
+            margin-top: 22px;
+            padding-top: 10px;
+            border-top: 1px solid #cbd5e1;
+            font-size: 11px;
+            color: #64748b;
+            text-align: center;
+        }
+
+        /* ==================== รองรับมือถือและแท็บเล็ต (Responsive) ==================== */
+        @media (max-width: 680px) {
+            .hero-header { padding: 22px 16px 65px 16px; }
+            .hero-inner { flex-direction: column; text-align: center; gap: 12px; }
+            .hero-text { text-align: center; }
+            .hero-header h1 { font-size: 19px; }
+            .container { padding: 20px 16px; width: 95%; margin-top: -30px; }
+            .step-indicator { flex-direction: column; gap: 6px; }
+            .step { justify-content: flex-start; padding: 8px 12px; }
+            .form-grid { grid-template-columns: 1fr; gap: 0; }
+            .btn-group { flex-direction: column-reverse; }
+            .btn-group .btn { width: 100%; }
+            .controls .btn { width: 100%; }
+            .hud { position: static; border-radius: 0; border: none; border-bottom: 1px solid var(--mu-gold); }
+            .medical-report { padding: 18px 14px; }
+            .report-header { flex-direction: column; align-items: flex-start; }
+            .report-meta { text-align: left; }
+            .signature-section { flex-direction: column; align-items: center; gap: 24px; }
+            .sig-box { width: 100%; }
+        }
+
+        /* ==================== ตั้งค่าการพิมพ์ PDF โดยเฉพาะ ==================== */
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body {
+                background: #ffffff !important;
+                padding: 12mm 15mm !important;
+                margin: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .hero-header, .step-indicator, .no-print, .bg-shape-1, .bg-shape-2 { display: none !important; }
+            .container {
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                border: none !important;
+            }
+            .medical-report { border: none !important; padding: 0 !important; }
+            .report-watermark { opacity: 0.08 !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-shape-1"></div>
+<div class="bg-shape-2"></div>
+
+<!-- ส่วนหัวธีมมหาวิทยาลัยมหิดล พร้อมไฟล์โลโก้ Mahidol_U.svg.webp ของคุณ -->
+<header class="hero-header no-print">
+    <div class="hero-inner">
+        <div class="hero-logo-box">
+            <img src="Mahidol_U.svg.webp" onerror="this.onerror=null; this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Mahidol_U.svg/500px-Mahidol_U.svg.png';" alt="โลโก้มหาวิทยาลัยมหิดล">
+        </div>
+        <div class="hero-text">
+            <span class="hero-badge">MAHIDOL UNIVERSITY • AI BIOMECHANICS</span>
+            <h1>ระบบวิเคราะห์องศาข้อเข่าและประเมินความเสี่ยงพลัดตกหกล้ม</h1>
+            <p>คัดกรองสมรรถภาพการเคลื่อนไหวและพิสัยข้อเข่าด้วยปัญญาประดิษฐ์ (Timed Up and Go & Knee ROM)</p>
+        </div>
+    </div>
+    <div class="wave-bottom">
+        <svg viewBox="0 0 1200 120" preserveAspectRatio="none">
+            <path d="M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V120H0V95.8C59.71,118.08,130.83,119.3,192.39,105.7,236.4,95.98,278.4,74.5,321.39,56.44Z" fill="#eef3fa"></path>
+        </svg>
+    </div>
+</header>
+
+<div class="container">
+    <!-- แถบขั้นตอน -->
+    <div class="step-indicator no-print">
+        <div class="step active" id="ind-1">
+            <div class="step-num">1</div>
+            <span>ข้อมูลผู้รับการประเมิน</span>
+        </div>
+        <div class="step" id="ind-2">
+            <div class="step-num">2</div>
+            <span>ตรวจวัดองศาเข่าและ TUG</span>
+        </div>
+        <div class="step" id="ind-3">
+            <div class="step-num">3</div>
+            <span>ใบรายงานผลทางการแพทย์</span>
+        </div>
+    </div>
+
+    <!-- ==================== หน้า 1: ข้อมูลผู้รับการประเมิน ==================== -->
+    <div class="page active" id="page-1">
+        <h2>ข้อมูลพื้นฐานและแบบคัดกรองปัจจัยเสี่ยงเบื้องต้น</h2>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>ชื่อ - นามสกุล ผู้รับการประเมิน <span style="color:#dc2626">*</span></label>
+                <input type="text" id="userName" placeholder="เช่น นายสมชาย ใจดี">
+            </div>
+            <div class="form-group">
+                <label>เพศ</label>
+                <select id="userGender">
+                    <option value="ชาย">ชาย</option>
+                    <option value="หญิง">หญิง</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label>อายุ (ปี)</label>
+                <input type="number" id="userAge" placeholder="เช่น 68" min="1" max="120">
+            </div>
+            <div class="form-group">
+                <label>ชื่อผู้ทำการประเมิน / เจ้าหน้าที่ (ถ้ามี)</label>
+                <input type="text" id="assessorName" placeholder="เช่น นศ.กภ. ใจรัก สุขภาพดี">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>โรคประจำตัว / ประวัติการผ่าตัดข้อเข่าหรืออาการปวด</label>
+            <input type="text" id="userCondition" placeholder="เช่น ข้อเข่าเสื่อมข้างขวา, ความดันโลหิตสูง, หรือ ไม่มี">
+        </div>
+
+        <div class="checkbox-card">
+            <label style="margin-bottom: 12px; color: var(--mu-blue);">แบบคัดกรองปัจจัยเสี่ยงร่วม (ทำเครื่องหมายในข้อที่ตรงกับผู้รับการประเมิน):</label>
+            <div class="checkbox-group">
+                <label><input type="checkbox" id="q1"> มีประวัติพลัดตกหกล้ม อย่างน้อย 1 ครั้ง ในช่วง 6 เดือนที่ผ่านมา</label>
+                <label><input type="checkbox" id="q2"> มีอาการปวดข้อเข่า เข่าฝืดตึง หรือรู้สึกเข่าทรุด/ไม่มั่นคงขณะลงน้ำหนัก</label>
+                <label><input type="checkbox" id="q3"> ต้องใช้อุปกรณ์ช่วยเดิน (เช่น ไม้เท้า วอล์คเกอร์) หรือต้องพยุงตัวเวลาลุกจากเก้าอี้</label>
+                <label><input type="checkbox" id="q4"> รับประทานยาที่ส่งผลต่อการทรงตัวเป็นประจำ (เช่น ยานอนหลับ ยาลดความดัน ยาคลายกล้ามเนื้อ)</label>
+            </div>
+        </div>
+
+        <div class="btn-group" style="justify-content: flex-end;">
+            <button class="btn" onclick="goToPage(2)">ถัดไป: เข้าสู่การตรวจวัดด้วยกล้อง AI &rarr;</button>
+        </div>
+    </div>
+
+    <!-- ==================== หน้า 2: กล้อง AI วัดองศาข้อเข่าและจับเวลา TUG ==================== -->
+    <div class="page" id="page-2">
+        <h2>ตรวจวัดองศาข้อเข่า (Knee Angle) และจับเวลาทดสอบ TUG</h2>
+        <div class="instruction-box">
+            <strong>คำแนะนำการตั้งกล้อง:</strong> ตั้งกล้องใน <strong>มุมด้านข้าง (Side View)</strong> ให้เห็นลำตัว สะโพก ข้อเข่า และข้อเท้าชัดเจน เริ่มจากท่านั่งเก้าอี้ เมื่อลุกขึ้นยืนระบบจะเริ่มจับเวลาอัตโนมัติ เดินไปกลับระยะ 3 เมตร แล้วนั่งลงเก้าอี้ตามเดิม
+        </div>
+
+        <div class="video-wrapper">
+            <div class="hud">
+                <div>สถานะท่าทาง: <span id="posture-status">รอเปิดกล้องหรืออัปโหลดวิดีโอ...</span></div>
+                <div>เวลา TUG: <span id="tug-timer">0.00</span> วินาที</div>
+                <div>มุมข้อเข่าปัจจุบัน: <span id="knee-angle">-</span>°</div>
+                <div>เหยียดสุด: <span id="max-ext">-</span>° | งอสุด: <span id="min-flex">-</span>° | ROM: <span id="knee-rom">0</span>°</div>
+            </div>
+            <video id="input_video" playsinline muted></video>
+            <canvas id="output_canvas"></canvas>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="startCamera()">เปิดกล้องเว็บแคม / กล้องมือถือ</button>
+            <label class="btn btn-secondary" style="margin:0; cursor:pointer;">
+                อัปโหลดไฟล์วิดีโอ
+                <input type="file" accept="video/*" style="display:none" onchange="handleVideoUpload(event)">
+            </label>
+            <button class="btn btn-success" id="manual-timer-btn" onclick="toggleManualTimer()">เริ่มจับเวลาเอง</button>
+            <button class="btn btn-secondary" onclick="resetTimer()">รีเซ็ตค่า</button>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-secondary" onclick="goToPage(1)">&larr; ย้อนกลับแก้ไขข้อมูล</button>
+            <button class="btn" onclick="calculateAndShowResult()">สรุปผลและออกใบรายงาน &rarr;</button>
+        </div>
+    </div>
+
+    <!-- ==================== หน้า 3: ใบรายงานผลทางการแพทย์ ==================== -->
+    <div class="page" id="page-3">
+        <div class="medical-report">
+            <!-- ลายน้ำตราสัญลักษณ์มหาวิทยาลัยมหิดล -->
+            <img class="report-watermark" src="Mahidol_U.svg.webp" onerror="this.onerror=null; this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Mahidol_U.svg/500px-Mahidol_U.svg.png';" alt="ลายน้ำมหาวิทยาลัยมหิดล">
+
+            <div class="report-content">
+                <div class="report-header">
+                    <div class="report-header-left">
+                        <img class="report-logo" src="Mahidol_U.svg.webp" onerror="this.onerror=null; this.src='https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Mahidol_U.svg/500px-Mahidol_U.svg.png';" alt="โลโก้มหาวิทยาลัยมหิดล">
+                        <div>
+                            <h2 class="report-title-main">ใบรายงานผลการวิเคราะห์องศาข้อเข่าและการประเมินความเสี่ยงหกล้ม</h2>
+                            <p class="report-title-sub">Mahidol University • AI Biomechanics & Fall Risk Screening Report</p>
+                        </div>
+                    </div>
+                    <div class="report-meta">
+                        <strong>วันที่ประเมิน:</strong> <span id="rep-date">-</span><br>
+                        <strong>เวลา:</strong> <span id="rep-time">-</span>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="patient-table">
+                        <tr>
+                            <td class="label-col">ชื่อ - นามสกุล</td>
+                            <td style="width: 32%;" id="rep-name">-</td>
+                            <td class="label-col">เพศ / อายุ</td>
+                            <td id="rep-gender-age">-</td>
+                        </tr>
+                        <tr>
+                            <td class="label-col">ประวัติ / อาการ</td>
+                            <td colspan="3" id="rep-condition">-</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div class="diagnosis-box" id="rep-risk-box">
+                    <div style="font-size: 13px; font-weight: 700; color: #475569; margin-bottom: 4px;">ผลการประเมินความเสี่ยงพลัดตกหกล้ม (OVERALL FALL RISK ASSESSMENT):</div>
+                    <div style="font-size: 20px; font-weight: 700;" id="rep-risk-level">-</div>
+                    <div style="font-size: 14px; margin-top: 5px; color: #1e293b;" id="rep-risk-reason">-</div>
+                </div>
+
+                <div class="section-heading">1. ผลการตรวจวัดทางชีวกลศาสตร์ข้อเข่าและการเคลื่อนไหว (Knee Kinematics & TUG Test)</div>
+                <div class="table-responsive">
+                    <table class="clinical-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 35%;">รายการตรวจวัด (Parameters)</th>
+                                <th class="center" style="width: 22%;">ค่าที่วัดได้ (Result)</th>
+                                <th class="center" style="width: 23%;">เกณฑ์มาตรฐาน (Reference)</th>
+                                <th class="center" style="width: 20%;">การแปลผล (Status)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>ระยะเวลาทดสอบ TUG</strong><br><span style="font-size:12px; color:#64748b;">(ลุกยืน เดิน 3 เมตร กลับมานั่ง)</span></td>
+                                <td class="center"><strong id="rep-tug" style="font-size: 16px;">-</strong> วินาที</td>
+                                <td class="center">&lt; 12.0 วินาที (ปกติ)<br>&ge; 13.5 วินาที (เสี่ยงสูง)</td>
+                                <td class="center" id="status-tug">-</td>
+                            </tr>
+                            <tr>
+                                <td><strong>มุมเหยียดเข่าสูงสุด (Max Extension)</strong><br><span style="font-size:12px; color:#64748b;">(ความสามารถในการเหยียดเข่าตรงขณะยืน/เดิน)</span></td>
+                                <td class="center"><strong id="rep-ext" style="font-size: 16px;">-</strong> องศา</td>
+                                <td class="center">170° – 180°<br><span style="font-size:11px;">(เทียบเท่า 0°–10° Flexion)</span></td>
+                                <td class="center" id="status-ext">-</td>
+                            </tr>
+                            <tr>
+                                <td><strong>มุมงอเข่าสูงสุด (Max Flexion)</strong><br><span style="font-size:12px; color:#64748b;">(การงอเข่าขณะนั่งเก้าอี้และก้าวขา)</span></td>
+                                <td class="center"><strong id="rep-flex" style="font-size: 16px;">-</strong> องศา</td>
+                                <td class="center">&le; 115°<br><span style="font-size:11px;">(งอเข่าได้ &ge; 65° จากแนวตรง)</span></td>
+                                <td class="center" id="status-flex">-</td>
+                            </tr>
+                            <tr>
+                                <td><strong>พิสัยการเคลื่อนไหวข้อเข่า (Knee ROM)</strong><br><span style="font-size:12px; color:#64748b;">(ผลต่างมุมเหยียดสุดและงอสุด)</span></td>
+                                <td class="center"><strong id="rep-rom" style="font-size: 16px;">-</strong> องศา</td>
+                                <td class="center">&ge; 60° (สำหรับเดิน/ลุกนั่ง)</td>
+                                <td class="center" id="status-rom">-</td>
+                            </tr>
+                            <tr>
+                                <td><strong>ปัจจัยเสี่ยงจากแบบคัดกรอง</strong><br><span style="font-size:12px; color:#64748b;">(ประวัติหกล้ม ปวดเข่า อุปกรณ์ช่วยเดิน ยา)</span></td>
+                                <td class="center"><strong id="rep-qscore" style="font-size: 16px;">-</strong> / 4 ข้อ</td>
+                                <td class="center">0 ข้อ (ไม่มีปัจจัยร่วม)</td>
+                                <td class="center" id="status-qscore">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="section-heading">2. ข้อสังเกตทางคลินิกและคำแนะนำในการดูแลเบื้องต้น (Clinical Notes & Recommendations)</div>
+                <ul id="rep-advice" style="margin: 8px 0 15px 0; padding-left: 22px; line-height: 1.75; font-size: 14px; color: #1e293b;"></ul>
+
+                <div class="signature-section">
+                    <div class="sig-box">
+                        <div class="sig-line"></div>
+                        <div>( <span id="rep-assessor-sig">......................................................</span> )</div>
+                        <div style="font-size: 12px; color: var(--mu-blue); font-weight: 600;">ผู้ทำการประเมิน / เจ้าหน้าที่</div>
+                    </div>
+                    <div class="sig-box">
+                        <div class="sig-line"></div>
+                        <div>( <span id="rep-patient-sig">......................................................</span> )</div>
+                        <div style="font-size: 12px; color: var(--mu-blue); font-weight: 600;">ผู้รับการประเมิน / ผู้ปกครอง</div>
+                    </div>
+                </div>
+
+                <div class="disclaimer-footer">
+                    หมายเหตุ: รายงานนี้สร้างขึ้นจากระบบตรวจจับท่าทางด้วยปัญญาประดิษฐ์ (AI Pose Estimation) เพื่อการคัดกรองเบื้องต้นเท่านั้น ไม่สามารถใช้ทดแทนการวินิจฉัยทางการแพทย์โดยตรงได้
+                </div>
+            </div>
+        </div>
+
+        <div class="btn-group no-print">
+            <button class="btn btn-secondary" onclick="goToPage(2)">&larr; กลับไปทดสอบใหม่</button>
+            <button class="btn btn-success" onclick="window.print()">พิมพ์ / บันทึกเป็น PDF</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function goToPage(pageNum) {
+        if (pageNum === 2) {
+            const name = document.getElementById('userName').value.trim();
+            if (!name) {
+                alert('กรุณากรอกชื่อ - นามสกุล ผู้รับการประเมินก่อนครับ');
+                return;
+            }
+        }
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+        document.getElementById('page-' + pageNum).classList.add('active');
+        document.getElementById('ind-' + pageNum).classList.add('active');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    let isTimerRunning = false;
+    let startTime = 0;
+    let elapsedTime = 0;
+    let timerInterval = null;
+    let postureHistory = [];
+    let hasStoodUp = false;
+
+    let currentKneeAngle = null;
+    let minKneeAngle = 180;
+    let maxKneeAngle = 0;
+
+    const videoElement = document.getElementById('input_video');
+    const canvasElement = document.getElementById('output_canvas');
+    const canvasCtx = canvasElement.getContext('2d');
+    let camera = null;
+    let isProcessingVideo = false;
+
+    function calculateAngle(a, b, c) {
+        const radians = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(a.y - b.y, a.x - b.x);
+        let angle = Math.abs(radians * 180.0 / Math.PI);
+        if (angle > 180.0) angle = 360 - angle;
+        return angle;
+    }
+
+    function startTimer() {
+        if (!isTimerRunning) {
+            isTimerRunning = true;
+            startTime = performance.now() - (elapsedTime * 1000);
+            timerInterval = setInterval(() => {
+                elapsedTime = (performance.now() - startTime) / 1000;
+                document.getElementById('tug-timer').innerText = elapsedTime.toFixed(2);
+            }, 50);
+            document.getElementById('manual-timer-btn').innerText = 'หยุดจับเวลา';
+            document.getElementById('manual-timer-btn').className = 'btn btn-danger';
+        }
+    }
+
+    function stopTimer() {
+        if (isTimerRunning) {
+            isTimerRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('manual-timer-btn').innerText = 'จับเวลาต่อ';
+            document.getElementById('manual-timer-btn').className = 'btn btn-success';
+        }
+    }
+
+    function toggleManualTimer() {
+        if (isTimerRunning) stopTimer();
+        else startTimer();
+    }
+
+    function resetTimer() {
+        stopTimer();
+        elapsedTime = 0;
+        hasStoodUp = false;
+        postureHistory = [];
+        currentKneeAngle = null;
+        minKneeAngle = 180;
+        maxKneeAngle = 0;
+
+        document.getElementById('tug-timer').innerText = '0.00';
+        document.getElementById('posture-status').innerText = 'รอสัญญาณภาพ...';
+        document.getElementById('knee-angle').innerText = '-';
+        document.getElementById('knee-rom').innerText = '0';
+        document.getElementById('max-ext').innerText = '-';
+        document.getElementById('min-flex').innerText = '-';
+        document.getElementById('manual-timer-btn').innerText = 'เริ่มจับเวลาเอง';
+        document.getElementById('manual-timer-btn').className = 'btn btn-success';
+    }
+
+    function onResults(results) {
+        canvasElement.width = videoElement.videoWidth || 640;
+        canvasElement.height = videoElement.videoHeight || 480;
+        canvasCtx.save();
+        canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+        if (results.poseLandmarks) {
+            const lm = results.poseLandmarks;
+            drawConnectors(canvasCtx, lm, POSE_CONNECTIONS, {color: 'rgba(255, 255, 255, 0.5)', lineWidth: 2});
+            drawLandmarks(canvasCtx, lm, {color: '#60a5fa', lineWidth: 1, radius: 3});
+
+            const leftVis = (lm[23].visibility + lm[25].visibility + lm[27].visibility) / 3;
+            const rightVis = (lm[24].visibility + lm[26].visibility + lm[28].visibility) / 3;
+
+            let hip, knee, ankle, sideLabel;
+            if (leftVis >= rightVis) {
+                hip = lm[23]; knee = lm[25]; ankle = lm[27]; sideLabel = "ซ้าย";
+            } else {
+                hip = lm[24]; knee = lm[26]; ankle = lm[28]; sideLabel = "ขวา";
+            }
+
+            if (hip.visibility > 0.5 && knee.visibility > 0.5 && ankle.visibility > 0.5) {
+                const angle = calculateAngle(hip, knee, ankle);
+                currentKneeAngle = Math.round(angle);
+
+                if (currentKneeAngle > maxKneeAngle) maxKneeAngle = currentKneeAngle;
+                if (currentKneeAngle < minKneeAngle) minKneeAngle = currentKneeAngle;
+                const rom = Math.max(0, maxKneeAngle - minKneeAngle);
+
+                document.getElementById('knee-angle').innerText = `${currentKneeAngle} (${sideLabel})`;
+                document.getElementById('max-ext').innerText = maxKneeAngle;
+                document.getElementById('min-flex').innerText = minKneeAngle;
+                document.getElementById('knee-rom').innerText = rom;
+
+                const w = canvasElement.width;
+                const h = canvasElement.height;
+                canvasCtx.beginPath();
+                canvasCtx.moveTo(hip.x * w, hip.y * h);
+                canvasCtx.lineTo(knee.x * w, knee.y * h);
+                canvasCtx.lineTo(ankle.x * w, ankle.y * h);
+                canvasCtx.strokeStyle = '#fbbf24';
+                canvasCtx.lineWidth = 6;
+                canvasCtx.stroke();
+
+                canvasCtx.beginPath();
+                canvasCtx.arc(knee.x * w, knee.y * h, 8, 0, 2 * Math.PI);
+                canvasCtx.fillStyle = '#003380';
+                canvasCtx.fill();
+                canvasCtx.strokeStyle = '#fbbf24';
+                canvasCtx.lineWidth = 3;
+                canvasCtx.stroke();
+
+                canvasCtx.fillStyle = '#fef08a';
+                canvasCtx.font = 'bold 22px Sarabun';
+                canvasCtx.fillText(`${currentKneeAngle}°`, (knee.x * w) + 14, (knee.y * h) + 6);
+
+                const statusEl = document.getElementById('posture-status');
+                let currentPosture = angle < 135 ? 'SIT' : 'STAND';
+
+                postureHistory.push(currentPosture);
+                if (postureHistory.length > 5) postureHistory.shift();
+
+                const isStableSit = postureHistory.length === 5 && postureHistory.every(p => p === 'SIT');
+                const isStableStand = postureHistory.length === 5 && postureHistory.every(p => p === 'STAND');
+
+                if (isStableSit) {
+                    statusEl.innerText = 'กำลังนั่ง (Sitting)';
+                    statusEl.style.color = '#fbbf24';
+                    if (isTimerRunning && hasStoodUp && elapsedTime > 2.5) {
+                        stopTimer();
+                        statusEl.innerText = 'นั่งลงเรียบร้อย (จบการทดสอบ)';
+                        statusEl.style.color = '#34d399';
+                    }
+                } else if (isStableStand) {
+                    statusEl.innerText = 'กำลังยืน / เดิน (Standing/Walking)';
+                    statusEl.style.color = '#34d399';
+                    if (!isTimerRunning && !hasStoodUp) {
+                        hasStoodUp = true;
+                        startTimer();
+                    }
+                }
+            }
+        }
+        canvasCtx.restore();
+    }
+
+    const pose = new Pose({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`});
+    pose.setOptions({ modelComplexity: 1, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    pose.onResults(onResults);
+
+    function startCamera() {
+        resetTimer();
+        isProcessingVideo = false;
+        videoElement.src = "";
+        camera = new Camera(videoElement, {
+            onFrame: async () => { await pose.send({image: videoElement}); },
+            width: 640, height: 480
+        });
+        camera.start().catch(err => {
+            alert("ไม่สามารถเปิดกล้องได้ กรุณาตรวจสอบสิทธิ์การเข้าถึงกล้องบนเบราว์เซอร์ หรือเปิดผ่าน HTTPS / Localhost ครับ");
+        });
+    }
+
+    function handleVideoUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        if (camera) camera.stop();
+        resetTimer();
+
+        const url = URL.createObjectURL(file);
+        videoElement.src = url;
+        videoElement.onloadeddata = () => {
+            videoElement.play();
+            isProcessingVideo = true;
+            processVideoFrame();
+        };
+    }
+
+    async function processVideoFrame() {
+        if (!isProcessingVideo || videoElement.paused || videoElement.ended) return;
+        await pose.send({image: videoElement});
+        requestAnimationFrame(processVideoFrame);
+    }
+
+    function calculateAndShowResult() {
+        stopTimer();
+
+        const now = new Date();
+        document.getElementById('rep-date').innerText = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+        document.getElementById('rep-time').innerText = now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.';
+
+        const name = document.getElementById('userName').value;
+        const gender = document.getElementById('userGender').value;
+        const age = parseInt(document.getElementById('userAge').value) || 0;
+        const condition = document.getElementById('userCondition').value.trim() || 'ไม่มี';
+        const assessor = document.getElementById('assessorName').value.trim();
+
+        document.getElementById('rep-name').innerText = name;
+        document.getElementById('rep-gender-age').innerText = `${gender} / ${age > 0 ? age + ' ปี' : '-'}`;
+        document.getElementById('rep-condition').innerText = condition;
+        document.getElementById('rep-assessor-sig').innerText = assessor || '......................................................';
+        document.getElementById('rep-patient-sig').innerText = name;
+
+        const qScore = (document.getElementById('q1').checked ? 1 : 0) +
+                       (document.getElementById('q2').checked ? 1 : 0) +
+                       (document.getElementById('q3').checked ? 1 : 0) +
+                       (document.getElementById('q4').checked ? 1 : 0);
+
+        const hasKneeData = maxKneeAngle > 0 && minKneeAngle < 180;
+        const extVal = hasKneeData ? maxKneeAngle : '-';
+        const flexVal = hasKneeData ? minKneeAngle : '-';
+        const romVal = hasKneeData ? Math.max(0, maxKneeAngle - minKneeAngle) : '-';
+        const tugVal = elapsedTime.toFixed(2);
+
+        document.getElementById('rep-tug').innerText = tugVal;
+        document.getElementById('rep-ext').innerText = extVal;
+        document.getElementById('rep-flex').innerText = flexVal;
+        document.getElementById('rep-rom').innerText = romVal;
+        document.getElementById('rep-qscore').innerText = qScore;
+
+        const statusTugEl = document.getElementById('status-tug');
+        if (elapsedTime === 0) statusTugEl.innerHTML = '<span class="badge badge-warn">ไม่มีข้อมูลเวลา</span>';
+        else if (elapsedTime >= 13.5) statusTugEl.innerHTML = '<span class="badge badge-bad">ช้ากว่าเกณฑ์ (เสี่ยงสูง)</span>';
+        else if (elapsedTime >= 12.0) statusTugEl.innerHTML = '<span class="badge badge-warn">เริ่มช้า (เฝ้าระวัง)</span>';
+        else statusTugEl.innerHTML = '<span class="badge badge-ok">ปกติ (Normal)</span>';
+
+        const statusExtEl = document.getElementById('status-ext');
+        let isExtLimited = false;
+        if (!hasKneeData) statusExtEl.innerHTML = '<span class="badge badge-warn">ไม่มีข้อมูลภาพ</span>';
+        else if (maxKneeAngle < 165) { isExtLimited = true; statusExtEl.innerHTML = '<span class="badge badge-bad">เหยียดเข่าไม่สุด</span>'; }
+        else statusExtEl.innerHTML = '<span class="badge badge-ok">เหยียดได้ปกติ</span>';
+
+        const statusFlexEl = document.getElementById('status-flex');
+        let isFlexLimited = false;
+        if (!hasKneeData) statusFlexEl.innerHTML = '<span class="badge badge-warn">ไม่มีข้อมูลภาพ</span>';
+        else if (minKneeAngle > 120) { isFlexLimited = true; statusFlexEl.innerHTML = '<span class="badge badge-warn">งอเข่าได้จำกัด</span>'; }
+        else statusFlexEl.innerHTML = '<span class="badge badge-ok">งอเข่าได้ปกติ</span>';
+
+        const statusRomEl = document.getElementById('status-rom');
+        if (!hasKneeData) statusRomEl.innerHTML = '<span class="badge badge-warn">ไม่มีข้อมูลภาพ</span>';
+        else if (romVal < 55) statusRomEl.innerHTML = '<span class="badge badge-bad">พิสัยข้อเข่าแคบ</span>';
+        else statusRomEl.innerHTML = '<span class="badge badge-ok">พิสัยเพียงพอ</span>';
+
+        const statusQEl = document.getElementById('status-qscore');
+        if (qScore >= 2) statusQEl.innerHTML = '<span class="badge badge-bad">มีปัจจัยร่วมหลายข้อ</span>';
+        else if (qScore === 1) statusQEl.innerHTML = '<span class="badge badge-warn">มีปัจจัยร่วม 1 ข้อ</span>';
+        else statusQEl.innerHTML = '<span class="badge badge-ok">ไม่มีปัจจัยร่วม</span>';
+
+        const riskBox = document.getElementById('rep-risk-box');
+        const riskLevelEl = document.getElementById('rep-risk-level');
+        const riskReasonEl = document.getElementById('rep-risk-reason');
+        const adviceEl = document.getElementById('rep-advice');
+        adviceEl.innerHTML = '';
+
+        let riskCategory = 'LOW';
+        let reasons = [];
+
+        if (elapsedTime >= 13.5 || (elapsedTime >= 12.0 && qScore >= 2) || (isExtLimited && qScore >= 2)) {
+            riskCategory = 'HIGH';
+        } else if (elapsedTime >= 12.0 || qScore >= 2 || isExtLimited || isFlexLimited || (age >= 75 && qScore >= 1)) {
+            riskCategory = 'MEDIUM';
+        }
+
+        if (elapsedTime >= 13.5) reasons.push(`ใช้เวลาทดสอบ TUG ${tugVal} วินาที (เกินเกณฑ์มาตรฐาน 13.5 วินาที)`);
+        else if (elapsedTime >= 12.0) reasons.push(`ใช้เวลาทดสอบ TUG ${tugVal} วินาที (อยู่ในช่วงเฝ้าระวัง)`);
+        if (isExtLimited) reasons.push(`มุมเหยียดเข่าสูงสุดได้ ${maxKneeAngle}° (เหยียดเข่าได้ไม่สุด อาจทำให้ข้อเข่าไม่มั่นคงขณะลงน้ำหนัก)`);
+        if (isFlexLimited) reasons.push(`มุมงอเข่าสูงสุดได้ ${minKneeAngle}° (งอเข่าได้จำกัด อาจเสี่ยงสะดุดขณะก้าวเดิน)`);
+        if (qScore > 0) reasons.push(`พบปัจจัยเสี่ยงร่วมจากประวัติคัดกรอง ${qScore} ข้อ`);
+        if (reasons.length === 0) reasons.push('ระยะเวลาการเคลื่อนไหวและองศาข้อเข่าอยู่ในเกณฑ์มาตรฐาน');
+
+        riskReasonEl.innerText = 'ข้อบ่งชี้: ' + reasons.join(' / ');
+
+        if (riskCategory === 'HIGH') {
+            riskBox.className = 'diagnosis-box risk-high';
+            riskLevelEl.innerText = 'ระดับความเสี่ยงสูง (HIGH FALL RISK)';
+            riskLevelEl.style.color = '#dc2626';
+            adviceEl.innerHTML += '<li><strong>พบความเสี่ยงต่อการพลัดตกหกล้มสูง:</strong> ควรปรึกษาแพทย์เวชศาสตร์ฟื้นฟู หรือนักกายภาพบำบัดเพื่อตรวจประเมินโครงสร้างข้อเข่าและการทรงตัวอย่างละเอียด</li>';
+        } else if (riskCategory === 'MEDIUM') {
+            riskBox.className = 'diagnosis-box risk-medium';
+            riskLevelEl.innerText = 'ระดับความเสี่ยงปานกลาง / เฝ้าระวัง (MODERATE FALL RISK)';
+            riskLevelEl.style.color = '#d97706';
+            adviceEl.innerHTML += '<li><strong>ควรเฝ้าระวังและฝึกบริหารกล้ามเนื้อ:</strong> แนะนำให้ฝึกความแข็งแรงของกล้ามเนื้อรอบข้อเข่าและการทรงตัวเป็นประจำ</li>';
+        } else {
+            riskBox.className = 'diagnosis-box risk-low';
+            riskLevelEl.innerText = 'ระดับความเสี่ยงต่ำ (LOW FALL RISK)';
+            riskLevelEl.style.color = '#059669';
+            adviceEl.innerHTML += '<li><strong>สมรรถภาพการเคลื่อนไหวและองศาข้อเข่าอยู่ในเกณฑ์ดี:</strong> แนะนำให้ออกกำลังกายสม่ำเสมอเพื่อคงความแข็งแรงของกล้ามเนื้อขา</li>';
+        }
+
+        if (isExtLimited) {
+            adviceEl.innerHTML += '<li><strong>คำแนะนำเฉพาะด้านข้อเข่า (เหยียดไม่สุด):</strong> ฝึกเหยียดเข่าตรงและเกร็งกล้ามเนื้อต้นขาด้านหน้า (Quadriceps Setting) เพื่อเพิ่มความมั่นคงขณะยืนและเดิน</li>';
+        }
+        if (isFlexLimited) {
+            adviceEl.innerHTML += '<li><strong>คำแนะนำเฉพาะด้านข้อเข่า (งอได้จำกัด):</strong> ฝึกยืดเหยียดกล้ามเนื้อรอบข้อเข่าอย่างนุ่มนวล และระมัดระวังการเดินข้ามสิ่งกีดขวางหรือพื้นต่างระดับ</li>';
+        }
+        adviceEl.innerHTML += '<li><strong>การปรับสภาพแวดล้อม:</strong> จัดเก็บสายไฟหรือสิ่งของกีดขวางทางเดิน ติดตั้งราวจับในห้องน้ำ และสวมรองเท้าที่มีพื้นกันลื่น</li>';
+
+        goToPage(3);
+    }
+</script>
+
+</body>
+</html>
